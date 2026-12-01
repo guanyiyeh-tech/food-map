@@ -41,6 +41,9 @@ textarea{min-height:70px;resize:vertical}
 .nm{font-weight:700}.meta{font-size:13px;color:var(--mute)}.who{font-size:12px;color:var(--mute);white-space:nowrap}
 .card{border:1px solid var(--line);border-radius:14px;padding:14px;margin:6px 0 14px;background:var(--soft)}
 .card h2{font:400 22px/1.15 Huninn,"Noto Sans TC",sans-serif;margin:0 0 4px}.card p{margin:6px 0}
+.quote{margin:10px 0;padding:10px 12px;border-left:3px solid var(--accent);background:var(--bg);border-radius:0 10px 10px 0;white-space:pre-wrap;font-size:14px}
+.quote .from{display:block;margin-top:6px;font-size:12px;color:var(--mute)}
+.quote a{color:inherit}
 .empty{padding:20px 0;color:var(--mute)}
 .res{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;cursor:pointer;font-size:14px}
 .res:hover{border-color:var(--accent)}
@@ -90,6 +93,7 @@ h1{font-size:24px}.head{padding-top:10px}.sub{display:none}
       <label for="fDish">推薦菜色</label><input id="fDish" placeholder="用頓號分開">
       <label for="fNote">心得</label><textarea id="fNote"></textarea>
       <label for="fSrc">推薦文連結（IG、Threads…）</label><input id="fSrc" type="url">
+      <label for="fSrcT">推薦文內文（可以把貼文文字貼在這裡）</label><textarea id="fSrcT"></textarea>
       <div class="row" style="margin-top:14px"><button class="go" id="fSave">加到大家的地圖</button><button id="fClr">清除</button></div>
       <div class="err" id="fErr"></div>
     </div>
@@ -206,10 +210,14 @@ function renderDetail(){
   const p=places.find(x=>x.id===sel);
   if(!p){$('detail').innerHTML='';return}
   const wc=cnt(p.id,'want'),bc=cnt(p.id,'been');
-  const src=/^https:\/\//.test(p.source||'')?`<a class="btn small" href="${esc(p.source)}" target="_blank" rel="noopener">推薦文</a>`:'';
+  const okSrc=/^https:\/\//.test(p.source||'');
+  const site=okSrc?(/threads\.(net|com)/.test(p.source)?'Threads':/instagram\.com/.test(p.source)?'IG':'推薦文'):'';
+  const author=okSrc?((p.source.match(/\/@([^/?#]+)/)||[])[1]||''):'';
+  const src=okSrc?`<a class="btn small" href="${esc(p.source)}" target="_blank" rel="noopener">${site} 原文</a>`:'';
+  const quote=p.source_text?`<blockquote class="quote">${esc(p.source_text)}<span class="from">— ${author?'@'+esc(author)+' 在 ':''}${okSrc?`<a href="${esc(p.source)}" target="_blank" rel="noopener">${site}</a>`:'推薦文'}</span></blockquote>`:'';
   $('detail').innerHTML=`<div class="card"><h2>${esc(p.name)}</h2>
   <div class="meta">${esc([p.category,p.city,p.district].filter(Boolean).join(' · '))}</div>
-  ${p.address?`<p>${esc(p.address)}</p>`:''}${p.dishes?`<p><b>推薦：</b>${esc(p.dishes)}</p>`:''}${p.note?`<p class="note">${esc(p.note)}</p>`:''}
+  ${p.address?`<p>${esc(p.address)}</p>`:''}${p.dishes?`<p><b>推薦：</b>${esc(p.dishes)}</p>`:''}${p.note?`<p class="note">${esc(p.note)}</p>`:''}${quote}
   <p class="note">${esc(who(p.added_by))}加的${wc?` · ${wc} 人想去`:''}${bc?` · ${bc} 人去過`:''}${p.approx?' · 位置是約略的':''}</p>
   <div class="row"><a class="btn small" href="${esc(gmaps(p))}" target="_blank" rel="noopener">Google 地圖</a>${src}
   <button class="small" data-a="want" aria-pressed="${has(p.id,'want')}">想去</button><button class="small" data-a="been" aria-pressed="${has(p.id,'been')}">去過</button>
@@ -274,7 +282,7 @@ $('fFind').onclick=async()=>{
       $('fRes').innerHTML='';$('fFindSt').textContent=''};
   }catch(e){$('fFindSt').textContent='搜尋失敗，請稍後再試。'}
 };
-function clearForm(){['fName','fGmap','fCity','fDist','fAddr','fDish','fNote','fSrc'].forEach(k=>$(k).value='');$('fCat').value='餐廳';draft=null;if(draftMk){draftMk.remove();draftMk=null}$('fPos').textContent='還沒有位置。可以用上面兩種方式，或在地圖上直接點一下。';$('fErr').textContent='';$('fRes').innerHTML=''}
+function clearForm(){['fName','fGmap','fCity','fDist','fAddr','fDish','fNote','fSrc','fSrcT'].forEach(k=>$(k).value='');$('fCat').value='餐廳';draft=null;if(draftMk){draftMk.remove();draftMk=null}$('fPos').textContent='還沒有位置。可以用上面兩種方式，或在地圖上直接點一下。';$('fErr').textContent='';$('fRes').innerHTML=''}
 $('fClr').onclick=clearForm;$('fCat').value='餐廳';
 $('fSave').onclick=async()=>{
   const name=$('fName').value.trim();
@@ -283,7 +291,7 @@ $('fSave').onclick=async()=>{
   if(!nick)askNick();
   if(places.some(p=>p.name.replace(/\s/g,'')===name.replace(/\s/g,''))&&!confirm('地圖上已經有同名的店，還是要加嗎？'))return;
   const src=$('fSrc').value.trim();
-  const rec={name,category:$('fCat').value,city:$('fCity').value.trim(),district:$('fDist').value.trim(),address:$('fAddr').value.trim(),dishes:$('fDish').value.trim(),note:$('fNote').value.trim(),source:/^https:\/\//.test(src)?src:'',lat:+draft.lat.toFixed(6),lng:+draft.lng.toFixed(6),approx:false,added_by:nick||''};
+  const rec={name,category:$('fCat').value,city:$('fCity').value.trim(),district:$('fDist').value.trim(),address:$('fAddr').value.trim(),dishes:$('fDish').value.trim(),note:$('fNote').value.trim(),source:/^https:\/\//.test(src)?src:'',...($('fSrcT').value.trim()?{source_text:$('fSrcT').value.trim()}:{}),lat:+draft.lat.toFixed(6),lng:+draft.lng.toFixed(6),approx:false,added_by:nick||''};
   $('fSave').disabled=true;
   try{const r=await store.add(rec);clearForm();await refresh();select(r.id,true);flash('已加入「'+name+'」')}
   catch(e){$('fErr').textContent='儲存失敗：'+(e&&e.message||e)}
