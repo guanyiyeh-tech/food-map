@@ -270,18 +270,21 @@ $('fGmap').addEventListener('input',e=>{
 $('fFind').onclick=async()=>{
   const q=$('fName').value.trim();if(!q){$('fFindSt').textContent='請先輸入店名';return}
   $('fFindSt').textContent='搜尋中…';$('fRes').innerHTML='';
-  try{
+  let arr=null,via='Google 地圖';
+  if(live){try{const r=await fetch(CFG.supabaseUrl+'/functions/v1/place-search?q='+encodeURIComponent(q),{headers:{apikey:CFG.supabaseKey}});const d=await r.json();if(r.ok&&Array.isArray(d.places))arr=d.places}catch(e){}}
+  if(!arr){via='開放街圖';try{
     const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=zh-TW&countrycodes=tw&limit=5&q='+encodeURIComponent(q));
-    const arr=await r.json();
-    $('fFindSt').textContent=arr.length?'點選正確的那一家：':'開放街圖找不到這家店，可以貼 Google 地圖網址，或直接在地圖上點位置。';
-    $('fRes').innerHTML=arr.map((x,i)=>`<div class="res" data-i="${i}">${esc(x.display_name)}</div>`).join('');
-    $('fRes').onclick=e=>{const d=e.target.closest('.res');if(!d)return;const x=arr[+d.dataset.i],a=x.address||{};
-      setDraftPos(+x.lat,+x.lon,'開放街圖搜尋結果');
-      if(!$('fCity').value)$('fCity').value=a.city||a.county||'';
-      if(!$('fDist').value)$('fDist').value=a.suburb||a.city_district||a.town||'';
-      if(!$('fAddr').value&&a.road)$('fAddr').value=[a.city||a.county,a.suburb||a.town,a.road,a.house_number?a.house_number+'號':''].filter(Boolean).join('');
-      $('fRes').innerHTML='';$('fFindSt').textContent=''};
-  }catch(e){$('fFindSt').textContent='搜尋失敗，請稍後再試。'}
+    arr=(await r.json()).map(x=>{const a=x.address||{};return{name:x.name||'',address:a.road?[a.city||a.county,a.suburb||a.town,a.road,a.house_number?a.house_number+'號':''].filter(Boolean).join(''):'',full:x.display_name,lat:+x.lat,lng:+x.lon,city:a.city||a.county||'',district:a.suburb||a.city_district||a.town||''}});
+  }catch(e){$('fFindSt').textContent='搜尋失敗，請稍後再試。';return}}
+  $('fFindSt').textContent=arr.length?`${via}找到 ${arr.length} 家，點選正確的那一家：`:`${via}找不到這家店，可以貼 Google 地圖網址，或直接在地圖上點位置。`;
+  $('fRes').innerHTML=arr.map((x,i)=>`<div class="res" data-i="${i}"><b>${esc(x.name)}</b><br><span class="note">${esc(x.address||x.full||'')}</span></div>`).join('');
+  $('fRes').onclick=e=>{const d=e.target.closest('.res');if(!d)return;const x=arr[+d.dataset.i];
+    setDraftPos(+x.lat,+x.lng,via+'搜尋結果');
+    if(x.name&&via==='Google 地圖')$('fName').value=x.name;
+    if(!$('fCity').value)$('fCity').value=x.city||'';
+    if(!$('fDist').value)$('fDist').value=x.district||'';
+    if(!$('fAddr').value)$('fAddr').value=x.address||'';
+    $('fRes').innerHTML='';$('fFindSt').textContent=''};
 };
 function clearForm(){['fName','fGmap','fCity','fDist','fAddr','fDish','fNote','fSrc','fSrcT'].forEach(k=>$(k).value='');lastFetched='';$('fSrcSt').textContent='';$('fCat').value='餐廳';draft=null;if(draftMk){draftMk.remove();draftMk=null}$('fPos').textContent='還沒有位置。可以用上面兩種方式，或在地圖上直接點一下。';$('fErr').textContent='';$('fRes').innerHTML=''}
 $('fClr').onclick=clearForm;$('fCat').value='餐廳';
