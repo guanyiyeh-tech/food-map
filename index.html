@@ -76,6 +76,9 @@ h1{font-size:24px}.head{padding-top:10px}.sub{display:none}
       <button id="tList" aria-pressed="true">店家清單 <span id="count"></span></button>
     </div>
     <div class="scroll" id="vAdd" hidden>
+      <label for="fSrc">推薦文網址（Threads、IG）</label><input id="fSrc" type="url" placeholder="貼上網址，會自動帶入貼文內容">
+      <p class="note" id="fSrcSt"></p>
+      <label for="fSrcT">推薦文內文</label><textarea id="fSrcT" placeholder="自動帶入，也可以自己貼或修改"></textarea>
       <label for="fName">店名</label>
       <input id="fName" placeholder="例如：阿宗麵線 西門店">
       <div class="row" style="margin-top:8px"><button class="small" id="fFind">在地圖上找這家店</button><span class="note" id="fFindSt"></span></div>
@@ -92,8 +95,6 @@ h1{font-size:24px}.head{padding-top:10px}.sub{display:none}
       <label for="fAddr">地址</label><input id="fAddr">
       <label for="fDish">推薦菜色</label><input id="fDish" placeholder="用頓號分開">
       <label for="fNote">心得</label><textarea id="fNote"></textarea>
-      <label for="fSrc">推薦文連結（IG、Threads…）</label><input id="fSrc" type="url">
-      <label for="fSrcT">推薦文內文（可以把貼文文字貼在這裡）</label><textarea id="fSrcT"></textarea>
       <div class="row" style="margin-top:14px"><button class="go" id="fSave">加到大家的地圖</button><button id="fClr">清除</button></div>
       <div class="err" id="fErr"></div>
     </div>
@@ -282,7 +283,7 @@ $('fFind').onclick=async()=>{
       $('fRes').innerHTML='';$('fFindSt').textContent=''};
   }catch(e){$('fFindSt').textContent='搜尋失敗，請稍後再試。'}
 };
-function clearForm(){['fName','fGmap','fCity','fDist','fAddr','fDish','fNote','fSrc','fSrcT'].forEach(k=>$(k).value='');$('fCat').value='餐廳';draft=null;if(draftMk){draftMk.remove();draftMk=null}$('fPos').textContent='還沒有位置。可以用上面兩種方式，或在地圖上直接點一下。';$('fErr').textContent='';$('fRes').innerHTML=''}
+function clearForm(){['fName','fGmap','fCity','fDist','fAddr','fDish','fNote','fSrc','fSrcT'].forEach(k=>$(k).value='');lastFetched='';$('fSrcSt').textContent='';$('fCat').value='餐廳';draft=null;if(draftMk){draftMk.remove();draftMk=null}$('fPos').textContent='還沒有位置。可以用上面兩種方式，或在地圖上直接點一下。';$('fErr').textContent='';$('fRes').innerHTML=''}
 $('fClr').onclick=clearForm;$('fCat').value='餐廳';
 $('fSave').onclick=async()=>{
   const name=$('fName').value.trim();
@@ -297,6 +298,27 @@ $('fSave').onclick=async()=>{
   catch(e){$('fErr').textContent='儲存失敗：'+(e&&e.message||e)}
   finally{$('fSave').disabled=false}
 };
+
+/* ---------- fetch post text ---------- */
+let lastFetched='';
+async function fetchPost(){
+  const u=$('fSrc').value.trim();
+  if(!/^https:\/\/(www\.)?(threads\.(net|com)|instagram\.com)\//.test(u)||u===lastFetched)return;
+  lastFetched=u;
+  if(!live){$('fSrcSt').textContent='試用模式不能自動讀取，請自己貼內文。';return}
+  $('fSrcSt').textContent='正在讀取貼文…';
+  try{
+    const r=await fetch(CFG.supabaseUrl+'/functions/v1/post-text?url='+encodeURIComponent(u),{headers:{apikey:CFG.supabaseKey}});
+    const d=await r.json();
+    if(!r.ok||!d.text){$('fSrcSt').textContent=(d&&d.error)||'讀不到這篇貼文，請自己貼內文。';return}
+    if(!$('fSrcT').value.trim()||confirm('要用讀到的貼文取代目前的內文嗎？'))$('fSrcT').value=d.text;
+    if(d.url&&d.url!==u){$('fSrc').value=d.url;lastFetched=d.url}
+    $('fSrcSt').textContent=`已帶入${d.author?' @'+d.author+' 的':''}貼文內容。接著輸入店名找位置。`;
+    $('fName').focus();
+  }catch(e){$('fSrcSt').textContent='讀取失敗，請自己貼內文。'}
+}
+$('fSrc').addEventListener('change',fetchPost);
+$('fSrc').addEventListener('paste',()=>setTimeout(fetchPost,0));
 
 /* ---------- boot ---------- */
 (async()=>{await refresh();fitAll(places);store.watch(()=>refresh())})();
