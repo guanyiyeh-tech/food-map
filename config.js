@@ -1,8 +1,8 @@
 // 填上 Supabase 專案的網址和 anon（publishable）金鑰後，網站就會改用共用資料庫。
 // 留空時是「試用模式」：資料只存在自己的瀏覽器。
 window.FOOD_MAP_CONFIG = {
-  supabaseUrl: "",
-  supabaseKey: ""
+  supabaseUrl: "https://hfofdiqidmuieviksawy.supabase.co",
+  supabaseKey: "sb_publishable_GJG0a19pkeJgLeCoXT0iag_9BPRvA2o"
 };
 // 試用模式的範例資料
 window.FOOD_MAP_SEED = [
